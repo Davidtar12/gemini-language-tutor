@@ -1,0 +1,255 @@
+import React, { useState, useMemo } from 'react';
+import { 
+  Terminal, 
+  Code2, 
+  BookOpen, 
+  Play, 
+  CheckCircle2, 
+  FileText,
+  ArrowRight,
+  Settings,
+  Info
+} from 'lucide-react';
+
+const App = () => {
+  const [step, setStep] = useState(0);
+  const [config, setConfig] = useState({
+    useShortFlags: true,
+    useFileType: true,
+    addRequiredInput: true,
+    addOptionalOutput: true,
+    addModelChoice: true,
+    includeDescription: true
+  });
+
+  const steps = [
+    {
+      title: "1. Inicialización",
+      description: "Todo comienza creando el objeto ArgumentParser. Es el contenedor de todas las reglas de tu herramienta.",
+      highlight: "argparse.ArgumentParser"
+    },
+    {
+      title: "2. Argumentos de Archivos",
+      description: "Aquí definimos cómo recibiremos el video. Usar 'FileType' permite que Python abra el archivo por nosotros automáticamente.",
+      highlight: "add_argument('-i', type=argparse.FileType)"
+    },
+    {
+      title: "3. Opciones y Restricciones",
+      description: "Podemos limitar lo que el usuario escribe usando 'choices'. Es ideal para seleccionar entre modelos de IA específicos.",
+      highlight: "choices=['base', 'small', 'large']"
+    },
+    {
+      title: "4. El Resultado",
+      description: "Finalmente, 'parse_args()' procesa la línea de comandos y devuelve un objeto con todos los datos validados.",
+      highlight: "args = parser.parse_args()"
+    }
+  ];
+
+  const pythonCode = useMemo(() => {
+    let code = `import argparse\n\ndef main():\n`;
+    
+    // Creación del Parser
+    if (config.includeDescription) {
+      code += `    parser = argparse.ArgumentParser(\n        description="Autochapters: Generador de capítulos con IA"\n    )\n`;
+    } else {
+      code += `    parser = argparse.ArgumentParser()\n`;
+    }
+
+    // Argumento de entrada (Video)
+    if (config.addRequiredInput) {
+      const flags = config.useShortFlags ? "'-i', '--input'" : "'--input'";
+      const type = config.useFileType ? "argparse.FileType('r')" : "str";
+      code += `\n    # Argumento para el archivo de video\n`;
+      code += `    parser.add_argument(${flags}, \n                        type=${type}, \n                        required=True, \n                        help="Ruta al video")\n`;
+    }
+
+    // Argumento de salida (Capítulos)
+    if (config.addOptionalOutput) {
+      const flags = config.useShortFlags ? "'-o', '--output'" : "'--output'";
+      const type = config.useFileType ? "argparse.FileType('w')" : "str";
+      code += `\n    # Argumento opcional para el resultado\n`;
+      code += `    parser.add_argument(${flags}, \n                        type=${type}, \n                        default="chapters.vtt",\n                        help="Archivo de salida")\n`;
+    }
+
+    // Opciones de modelo
+    if (config.addModelChoice) {
+      code += `\n    # Restringir opciones con 'choices'\n`;
+      code += `    parser.add_argument('--model', \n                        choices=['base', 'small', 'large'], \n                        default='base')\n`;
+    }
+
+    code += `\n    # Extraer los datos\n    args = parser.parse_args()\n\n`;
+    code += `    # Acceso a los datos procesados\n`;
+    code += `    input_name = args.input.name if hasattr(args.input, 'name') else args.input\n`;
+    code += `    print(f"Abriendo video: {input_name}")\n`;
+    code += `    print(f"Usando modelo: {args.model}")\n`;
+    code += `\nif __name__ == "__main__":\n    main()`;
+    
+    return code;
+  }, [config]);
+
+  const terminalCommand = useMemo(() => {
+    let cmd = "python autochapters.py";
+    if (config.addRequiredInput) cmd += " --input video.mp4";
+    if (config.addModelChoice) cmd += " --model small";
+    return cmd;
+  }, [config]);
+
+  return (
+    <div className="min-h-screen bg-[#0d1117] text-slate-300 font-sans p-6 md:p-12">
+      <div className="max-w-7xl mx-auto">
+        
+        {/* Header con Progreso */}
+        <header className="mb-10">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-2 bg-blue-600 rounded-lg text-white">
+              <Code2 size={24} />
+            </div>
+            <h1 className="text-2xl font-bold text-white uppercase tracking-wider">Workshop Interactivos: Argparse</h1>
+          </div>
+          <p className="text-slate-400">Domina la interfaz de línea de comandos para tu herramienta de Autochapters.</p>
+          
+          <div className="flex gap-2 mt-6">
+            {steps.map((_, idx) => (
+              <div 
+                key={idx} 
+                className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${idx <= step ? 'bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]' : 'bg-slate-800'}`}
+              />
+            ))}
+          </div>
+        </header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          
+          {/* Panel de Control de Aprendizaje */}
+          <div className="lg:col-span-4 space-y-6">
+            <div className="bg-[#161b22] border border-[#30363d] rounded-xl p-6">
+              <h2 className="text-white font-bold flex items-center gap-2 mb-6">
+                <Settings size={18} className="text-blue-400" />
+                Configuración del Parser
+              </h2>
+              
+              <div className="space-y-5">
+                <Toggle 
+                  label="Usar FileType (Auto-Open)" 
+                  active={config.useFileType} 
+                  onChange={() => setConfig({...config, useFileType: !config.useFileType})}
+                  description="Abre el archivo automáticamente al validar la entrada."
+                />
+                <Toggle 
+                  label="Flags Cortas (-i, -o)" 
+                  active={config.useShortFlags} 
+                  onChange={() => setConfig({...config, useShortFlags: !config.useShortFlags})}
+                />
+                <Toggle 
+                  label="Lista de Opciones (Choices)" 
+                  active={config.addModelChoice} 
+                  onChange={() => setConfig({...config, addModelChoice: !config.addModelChoice})}
+                  description="Evita que el usuario ingrese modelos inexistentes."
+                />
+                <Toggle 
+                  label="Descripción del Programa" 
+                  active={config.includeDescription} 
+                  onChange={() => setConfig({...config, includeDescription: !config.includeDescription})}
+                />
+              </div>
+            </div>
+
+            <div className="bg-blue-900/10 border border-blue-500/30 rounded-xl p-6">
+              <h3 className="text-blue-400 font-bold flex items-center gap-2 mb-2">
+                <BookOpen size={18} />
+                Lección Actual
+              </h3>
+              <p className="text-sm leading-relaxed mb-4">
+                {steps[step].description}
+              </p>
+              <div className="bg-black/40 p-3 rounded font-mono text-xs text-blue-300 border border-blue-500/20">
+                {steps[step].highlight}
+              </div>
+              <button 
+                onClick={() => setStep((step + 1) % steps.length)}
+                className="mt-4 w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold flex items-center justify-center gap-2 transition-colors"
+              >
+                Siguiente Concepto <ArrowRight size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* Panel de Código y Ejecución */}
+          <div className="lg:col-span-8 space-y-6">
+            
+            {/* Editor Visual */}
+            <div className="bg-[#161b22] border border-[#30363d] rounded-xl overflow-hidden shadow-xl">
+              <div className="bg-[#21262d] px-4 py-3 flex items-center justify-between border-b border-[#30363d]">
+                <div className="flex items-center gap-2">
+                  <FileText size={16} className="text-blue-400" />
+                  <span className="text-xs font-mono font-bold text-slate-300">script_autochapters.py</span>
+                </div>
+                <div className="flex gap-1.5">
+                  <div className="w-3 h-3 rounded-full bg-[#ff5f56]" />
+                  <div className="w-3 h-3 rounded-full bg-[#ffbd2e]" />
+                  <div className="w-3 h-3 rounded-full bg-[#27c93f]" />
+                </div>
+              </div>
+              <div className="p-6 font-mono text-sm overflow-x-auto h-[450px] custom-scrollbar bg-[#0d1117]">
+                <pre>
+                  {pythonCode.split('\n').map((line, i) => (
+                    <div key={i} className="flex gap-4">
+                      <span className="text-slate-600 w-6 text-right select-none">{i + 1}</span>
+                      <span className={line.includes('parser') ? 'text-blue-300' : line.includes('args') ? 'text-purple-300' : 'text-slate-400'}>
+                        {line || ' '}
+                      </span>
+                    </div>
+                  ))}
+                </pre>
+              </div>
+            </div>
+
+            {/* Terminal Interactiva */}
+            <div className="bg-black border border-[#30363d] rounded-xl overflow-hidden shadow-lg">
+              <div className="bg-[#161b22] px-4 py-2 flex items-center gap-2 border-b border-[#30363d]">
+                <Terminal size={14} className="text-slate-500" />
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Vista Previa Terminal</span>
+              </div>
+              <div className="p-5 font-mono text-sm min-h-[140px]">
+                <div className="flex items-center gap-2 text-green-400 mb-2">
+                  <span>$</span>
+                  <span>{terminalCommand}</span>
+                </div>
+                <div className="text-slate-400">
+                  Abriendo video: video.mp4...
+                  <br />
+                  Usando modelo: {config.addModelChoice ? 'small' : 'base'}...
+                  <br />
+                  <span className="text-green-500 flex items-center gap-2 mt-2">
+                    <CheckCircle2 size={14} /> Argumentos validados correctamente.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+      
+      <style dangerouslySetInnerHTML={{ __html: `
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #0d1117; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+      `}} />
+    </div>
+  );
+};
+
+const Toggle = ({ label, active, onChange, description }) => (
+  <div className="group cursor-pointer select-none" onClick={onChange}>
+    <div className="flex items-center justify-between mb-1">
+      <span className={`text-sm font-medium transition-colors ${active ? 'text-white' : 'text-slate-500'}`}>{label}</span>
+      <div className={`w-10 h-5 rounded-full relative transition-colors ${active ? 'bg-blue-600' : 'bg-[#30363d]'}`}>
+        <div className={`absolute top-1 w-3 h-3 rounded-full bg-white transition-all shadow-sm ${active ? 'left-6' : 'left-1'}`} />
+      </div>
+    </div>
+    {description && <p className="text-[11px] text-slate-500 group-hover:text-slate-400 transition-colors leading-tight">{description}</p>}
+  </div>
+);
+
+export default App;
